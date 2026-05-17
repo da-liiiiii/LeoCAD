@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   version="1.1"
+   width="256px"
+   height="256px"
+   viewBox="0 0 256 256"
+   preserveAspectRatio="none"
+   id="svg1"
+   sodipodi:docname="leocad.svg"
+   inkscape:version="1.3.2 (1:1.3.2+202311252150+091e20ef0f)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="0.65053824"
+     inkscape:cx="127.58666"
+     inkscape:cy="128.35525"
+     inkscape:window-width="1366"
+     inkscape:window-height="682"
+     inkscape:window-x="0"
+     inkscape:window-y="24"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1" />
+  <g
+     id="g38449"
+     style="fill:#e72825;fill-opacity:1;stroke:#000000;stroke-width:16.8346;stroke-linecap:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+     transform="matrix(0.48371424,0,0,0.48371424,4.1671352,3.1937309)">
+    <path
+       style="display:inline;fill:#e72825;fill-opacity:1;stroke:#000000;stroke-width:16.8346;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+       d="M 62.939588,398.68816 43.544429,90.701607 255.28508,19.06168 468.45297,91.394353 448.62696,397.48668 256.99638,511.82959 Z"
+       id="path1844" />
+    <path
+       style="fill:#e72825;fill-opacity:1;stroke:#000000;stroke-width:16.8346;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+       d="M 43.544429,90.701607 257.75939,177.26126 468.45297,91.394353"
+       id="path2058" />
+    <path
+       style="fill:#e72825;fill-opacity:1;stroke:#000000;stroke-width:16.8346;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+       d="m 257.75939,177.26126 -0.76301,334.56833"
+       id="path2060" />
+    <path
+       style="fill:#e72825;fill-opacity:1;stroke:#000000;stroke-width:15.9293;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+       d="m 165.41592,100.5168 -0.25661,-58.213189 h 181.56598 l 0.2566,58.213189 v 0 c -90.02156,52.88296 -181.56597,0 -181.56597,0"
+       id="path37964"
+       sodipodi:nodetypes="cccccc" />
+    <ellipse
+       style="fill:#e72825;fill-opacity:1;stroke:#000000;stroke-width:16.8346;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1;paint-order:normal"
+       id="path2164"
+       cx="256.07059"
+       cy="32.824066"
+       rx="90.911278"
+       ry="29.975615" />
+  </g>
+</svg>

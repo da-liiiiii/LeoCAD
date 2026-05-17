@@ -1,0 +1,1455 @@
+#include "lc_global.h"
+#include "lc_qpreferencesdialog.h"
+#include "ui_lc_qpreferencesdialog.h"
+#include "lc_qutils.h"
+#include "lc_categorydialog.h"
+#include "lc_library.h"
+#include "lc_application.h"
+#include "lc_qutils.h"
+#include "lc_glextensions.h"
+#include "pieceinf.h"
+#include "lc_edgecolordialog.h"
+#include "lc_blenderpreferences.h"
+#include "lc_mainwindow.h"
+#include "lc_viewwidget.h"
+#include "lc_view.h"
+
+static const char* gLanguageLocales[] =
+{
+	"", "cs_CZ", "de_DE", "en_US", "fr_FR", "pt_PT", "es_ES", "zh_CN"
+};
+
+lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOptions* Options)
+	: QDialog(Parent), mOptions(Options), ui(new Ui::lcPreferencesDialog)
+{
+	ui->setupUi(this);
+
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+	ui->povrayLabel->hide();
+	ui->povrayExecutable->hide();
+	ui->povrayExecutableBrowse->hide();
+	delete ui->povrayLabel;
+	delete ui->povrayLayout;
+#endif
+
+	ui->Language->addItem("\u010cesky");
+	ui->Language->addItem("Deutsch");
+	ui->Language->addItem("English");
+	ui->Language->addItem("Fran\u00e7ais");
+	ui->Language->addItem("Portugu\u00eas");
+	ui->Language->addItem("Espa\u00f1ol");
+	ui->Language->addItem("\u7b80\u4f53\u4e2d\u6587");
+
+	connect(ui->partsLibraryBrowse, &QPushButton::clicked, this, &lcPreferencesDialog::PartsLibraryBrowseClicked);
+	connect(ui->partsArchiveBrowse, &QPushButton::clicked, this, &lcPreferencesDialog::PartsArchiveBrowseClicked);
+	connect(ui->ColorConfigBrowseButton, &QPushButton::clicked, this, &lcPreferencesDialog::ColorConfigBrowseButtonClicked);
+	connect(ui->MinifigSettingsBrowseButton, &QPushButton::clicked, this, &lcPreferencesDialog::MinifigSettingsBrowseButtonClicked);
+	connect(ui->povrayExecutableBrowse, &QPushButton::clicked, this, &lcPreferencesDialog::PovrayExecutableBrowseClicked);
+	connect(ui->lgeoPathBrowse, &QPushButton::clicked, this, &lcPreferencesDialog::LgeoPathBrowseClicked);
+	connect(ui->ColorTheme, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPreferencesDialog::ColorThemeCurrentIndexChanged);
+	connect(ui->AutomateEdgeColor, &QCheckBox::toggled, this, &lcPreferencesDialog::AutomateEdgeColorToggled);
+	connect(ui->BlenderAddonSettingsButton, &QPushButton::clicked, this, &lcPreferencesDialog::BlenderAddonSettingsButtonClicked);
+	connect(ui->studStyleCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPreferencesDialog::StudStyleComboCurrentIndexChanged);
+	connect(ui->antiAliasing, &QCheckBox::toggled, this, &lcPreferencesDialog::AntiAliasingToggled);
+	connect(ui->edgeLines, &QCheckBox::toggled, this, &lcPreferencesDialog::EdgeLinesToggled);
+	connect(ui->ConditionalLinesCheckBox, &QCheckBox::toggled, this, &lcPreferencesDialog::ConditionalLinesCheckBoxToggled);
+	connect(ui->LineWidthSlider, QOverload<int>::of(&QSlider::valueChanged), this, &lcPreferencesDialog::LineWidthSliderValueChanged);
+	connect(ui->MeshLODSlider, QOverload<int>::of(&QSlider::valueChanged), this, &lcPreferencesDialog::MeshLODSliderValueChanged);
+	connect(ui->FadeSteps, &QCheckBox::toggled, this, &lcPreferencesDialog::FadeStepsToggled);
+	connect(ui->HighlightNewParts, &QCheckBox::toggled, this, &lcPreferencesDialog::HighlightNewPartsToggled);
+	connect(ui->gridStuds, &QCheckBox::toggled, this, &lcPreferencesDialog::GridStudsToggled);
+	connect(ui->gridLines, &QCheckBox::toggled, this, &lcPreferencesDialog::GridLinesToggled);
+	connect(ui->ViewSphereSizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPreferencesDialog::ViewSphereSizeComboCurrentIndexChanged);
+	connect(ui->PreviewViewSphereSizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPreferencesDialog::PreviewViewSphereSizeComboCurrentIndexChanged);
+	connect(ui->newCategory, &QPushButton::clicked, this, &lcPreferencesDialog::NewCategoryClicked);
+	connect(ui->editCategory, &QPushButton::clicked, this, &lcPreferencesDialog::EditCategoryClicked);
+	connect(ui->deleteCategory, &QPushButton::clicked, this, &lcPreferencesDialog::DeleteCategoryClicked);
+	connect(ui->importCategories, &QPushButton::clicked, this, &lcPreferencesDialog::ImportCategoriesClicked);
+	connect(ui->exportCategories, &QPushButton::clicked, this, &lcPreferencesDialog::ExportCategoriesClicked);
+	connect(ui->resetCategories, &QPushButton::clicked, this, &lcPreferencesDialog::ResetCategoriesClicked);
+	connect(ui->shortcutAssign, &QPushButton::clicked, this, &lcPreferencesDialog::ShortcutAssignClicked);
+	connect(ui->shortcutRemove, &QPushButton::clicked, this, &lcPreferencesDialog::ShortcutRemoveClicked);
+	connect(ui->shortcutsImport, &QPushButton::clicked, this, &lcPreferencesDialog::ShortcutsImportClicked);
+	connect(ui->shortcutsExport, &QPushButton::clicked, this, &lcPreferencesDialog::ShortcutsExportClicked);
+	connect(ui->shortcutsReset, &QPushButton::clicked, this, &lcPreferencesDialog::ShortcutsResetClicked);
+	connect(ui->KeyboardFilterEdit, &QLineEdit::textEdited, this, &lcPreferencesDialog::KeyboardFilterEditTextEdited);
+	connect(ui->mouseAssign, &QPushButton::clicked, this, &lcPreferencesDialog::MouseAssignClicked);
+	connect(ui->mouseRemove, &QPushButton::clicked, this, &lcPreferencesDialog::MouseRemoveClicked);
+	connect(ui->MouseImportButton, &QPushButton::clicked, this, &lcPreferencesDialog::MouseImportButtonClicked);
+	connect(ui->MouseExportButton, &QPushButton::clicked, this, &lcPreferencesDialog::MouseExportButtonClicked);
+	connect(ui->mouseReset, &QPushButton::clicked, this, &lcPreferencesDialog::MouseResetClicked);
+
+	connect(ui->BackgroundSolidColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->BackgroundGradient1ColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->BackgroundGradient2ColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ActiveViewColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->InactiveViewColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->AxesColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->TextColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->MarqueeBorderColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->MarqueeFillColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->OverlayColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->FadeStepsColor, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->HighlightNewPartsColor, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->gridStudColor, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->gridLineColor, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ViewSphereColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ViewSphereTextColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ViewSphereHighlightColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ObjectSelectedColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ObjectFocusedColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->CameraColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->LightColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ControlPointColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ControlPointFocusedColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->categoriesTree, &QTreeWidget::itemSelectionChanged, this, &lcPreferencesDialog::updateParts);
+	connect(ui->categoriesTree->model(), &QAbstractItemModel::rowsInserted, this, &lcPreferencesDialog::CategoriesDropped);
+	ui->shortcutEdit->installEventFilter(this);
+	connect(ui->commandList, &QTreeWidget::currentItemChanged, this, &lcPreferencesDialog::commandChanged);
+	connect(ui->mouseTree, &QTreeWidget::currentItemChanged, this, &lcPreferencesDialog::MouseTreeItemChanged);
+	connect(ui->HighContrastButton, &QToolButton::clicked, this, &lcPreferencesDialog::AutomateEdgeColor);
+	connect(ui->AutomateEdgeColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::AutomateEdgeColor);
+
+	ui->partsLibrary->setText(mOptions->LibraryPath);
+	ui->ColorConfigEdit->setText(mOptions->ColorConfigPath);
+	ui->MinifigSettingsEdit->setText(mOptions->MinifigSettingsPath);
+	ui->povrayExecutable->setText(mOptions->POVRayPath);
+	ui->lgeoPath->setText(mOptions->LGEOPath);
+	ui->authorName->setText(mOptions->DefaultAuthor);
+	ui->mouseSensitivity->setValue(mOptions->Preferences.mMouseSensitivity);
+	const bool ColorThemeBlocked = ui->ColorTheme->blockSignals(true);
+	ui->ColorTheme->setCurrentIndex(static_cast<int>(mOptions->Preferences.mColorTheme));
+	ui->ColorTheme->blockSignals(ColorThemeBlocked);
+	for (unsigned int LanguageIdx = 0; LanguageIdx < LC_ARRAY_COUNT(gLanguageLocales); LanguageIdx++)
+	{
+		if (mOptions->Language == gLanguageLocales[LanguageIdx])
+		{
+			ui->Language->setCurrentIndex(LanguageIdx);
+			break;
+		}
+	}
+	ui->checkForUpdates->setCurrentIndex(mOptions->CheckForUpdates);
+	ui->fixedDirectionKeys->setChecked(mOptions->Preferences.mFixedAxes);
+	ui->autoLoadMostRecent->setChecked(mOptions->Preferences.mAutoLoadMostRecent);
+	ui->RestoreTabLayout->setChecked(mOptions->Preferences.mRestoreTabLayout);
+	ui->AutomateEdgeColor->setChecked(mOptions->Preferences.mAutomateEdgeColor);
+
+	ui->antiAliasing->setChecked(mOptions->AASamples != 1);
+	if (mOptions->AASamples == 8)
+		ui->antiAliasingSamples->setCurrentIndex(2);
+	else if (mOptions->AASamples == 4)
+		ui->antiAliasingSamples->setCurrentIndex(1);
+	else
+		ui->antiAliasingSamples->setCurrentIndex(0);
+	ui->edgeLines->setChecked(mOptions->Preferences.mDrawEdgeLines);
+	ui->ConditionalLinesCheckBox->setChecked(mOptions->Preferences.mDrawConditionalLines);
+
+	if (!gSupportsShaderObjects)
+	{
+		ui->ConditionalLinesCheckBox->setChecked(false);
+		ui->ConditionalLinesCheckBox->setEnabled(false);
+	}
+
+	lcViewWidget* Widget = gMainWindow->GetActiveView()->GetWidget();
+	QOpenGLContext* Context = Widget->context();
+	QOpenGLFunctions* Functions = Context->functions();
+
+#ifndef LC_OPENGLES
+	if (QSurfaceFormat::defaultFormat().samples() > 1)
+	{
+		Functions->glGetFloatv(GL_SMOOTH_LINE_WIDTH_RANGE, mLineWidthRange);
+		Functions->glGetFloatv(GL_SMOOTH_LINE_WIDTH_GRANULARITY, &mLineWidthGranularity);
+	}
+	else
+#endif
+	{
+		Functions->glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, mLineWidthRange);
+		mLineWidthGranularity = 1.0f;
+	}
+
+	mLineWidthRange[1] = qMin(mLineWidthRange[1], 10.0f);
+	mLineWidthGranularity = qMax(mLineWidthGranularity, 0.25f);
+
+	ui->LineWidthSlider->setRange(0, (mLineWidthRange[1] - mLineWidthRange[0]) / mLineWidthGranularity);
+	ui->LineWidthSlider->setValue((mOptions->Preferences.mLineWidth - mLineWidthRange[0]) / mLineWidthGranularity);
+
+	ui->MeshLOD->setChecked(mOptions->Preferences.mAllowLOD);
+
+	ui->MeshLODSlider->setRange(0, 1500.0f / mMeshLODMultiplier);
+	ui->MeshLODSlider->setValue(mOptions->Preferences.mMeshLODDistance / mMeshLODMultiplier);
+
+	ui->FadeSteps->setChecked(mOptions->Preferences.mFadeSteps);
+	ui->HighlightNewParts->setChecked(mOptions->Preferences.mHighlightNewParts);
+	ui->gridStuds->setChecked(mOptions->Preferences.mDrawGridStuds);
+	ui->gridLines->setChecked(mOptions->Preferences.mDrawGridLines);
+	ui->gridLineSpacing->setText(QString::number(mOptions->Preferences.mGridLineSpacing));
+	ui->GridOriginCheckBox->setChecked(mOptions->Preferences.mDrawGridOrigin);
+	ui->AxisIconCheckBox->setChecked(mOptions->Preferences.mDrawAxes);
+
+	ui->AxisIconLocationCombo->setCurrentIndex((int)mOptions->Preferences.mAxisIconLocation);
+
+	if (!mOptions->Preferences.mBackgroundGradient)
+		ui->BackgroundSolidRadio->setChecked(true);
+	else
+		ui->BackgroundGradientRadio->setChecked(true);
+
+	ui->ViewSphereLocationCombo->setCurrentIndex((int)mOptions->Preferences.mViewSphereLocation);
+
+	if (mOptions->Preferences.mViewSphereEnabled)
+	{
+		switch (mOptions->Preferences.mViewSphereSize)
+		{
+		case 200:
+			ui->ViewSphereSizeCombo->setCurrentIndex(3);
+			break;
+		case 100:
+			ui->ViewSphereSizeCombo->setCurrentIndex(2);
+			break;
+		case 50:
+			ui->ViewSphereSizeCombo->setCurrentIndex(1);
+			break;
+		default:
+			ui->ViewSphereSizeCombo->setCurrentIndex(0);
+			break;
+		}
+	}
+	else
+		ui->ViewSphereSizeCombo->setCurrentIndex(0);
+
+	ui->PreviewAxisIconCheckBox->setChecked(mOptions->Preferences.mDrawPreviewAxis);
+
+	ui->PreviewViewSphereLocationCombo->setCurrentIndex((int)mOptions->Preferences.mPreviewViewSphereLocation);
+
+	if (mOptions->Preferences.mPreviewViewSphereEnabled)
+	{
+		switch (mOptions->Preferences.mPreviewViewSphereSize)
+		{
+		case 100:
+			ui->PreviewViewSphereSizeCombo->setCurrentIndex(3);
+			break;
+		case 75:
+			ui->PreviewViewSphereSizeCombo->setCurrentIndex(2);
+			break;
+		case 50:
+			ui->PreviewViewSphereSizeCombo->setCurrentIndex(1);
+			break;
+		default:
+			ui->PreviewViewSphereSizeCombo->setCurrentIndex(0);
+			break;
+		}
+	}
+	else
+		ui->PreviewViewSphereSizeCombo->setCurrentIndex(0);
+
+	if (!lcGetPiecesLibrary()->SupportsStudStyle())
+		ui->studStyleCombo->setEnabled(false);
+
+	ui->studStyleCombo->setCurrentIndex(static_cast<int>(mOptions->StudStyle));
+
+	if (!gSupportsShaderObjects)
+		ui->ShadingMode->removeItem(static_cast<int>(lcShadingMode::DefaultLights));
+	ui->ShadingMode->setCurrentIndex(static_cast<int>(mOptions->Preferences.mShadingMode));
+
+	auto SetButtonPixmap = [](quint32 Color, QToolButton* Button)
+	{
+		QPixmap Pixmap(12, 12);
+
+		Pixmap.fill(QColor(LC_RGBA_RED(Color), LC_RGBA_GREEN(Color), LC_RGBA_BLUE(Color)));
+		Button->setIcon(Pixmap);
+	};
+
+	SetButtonPixmap(mOptions->Preferences.mBackgroundSolidColor, ui->BackgroundSolidColorButton);
+	SetButtonPixmap(mOptions->Preferences.mBackgroundGradientColorTop, ui->BackgroundGradient1ColorButton);
+	SetButtonPixmap(mOptions->Preferences.mBackgroundGradientColorBottom, ui->BackgroundGradient2ColorButton);
+	SetButtonPixmap(mOptions->Preferences.mAxesColor, ui->AxesColorButton);
+	SetButtonPixmap(mOptions->Preferences.mTextColor, ui->TextColorButton);
+	SetButtonPixmap(mOptions->Preferences.mMarqueeBorderColor, ui->MarqueeBorderColorButton);
+	SetButtonPixmap(mOptions->Preferences.mMarqueeFillColor, ui->MarqueeFillColorButton);
+	SetButtonPixmap(mOptions->Preferences.mOverlayColor, ui->OverlayColorButton);
+	SetButtonPixmap(mOptions->Preferences.mActiveViewColor, ui->ActiveViewColorButton);
+	SetButtonPixmap(mOptions->Preferences.mInactiveViewColor, ui->InactiveViewColorButton);
+	SetButtonPixmap(mOptions->Preferences.mFadeStepsColor, ui->FadeStepsColor);
+	SetButtonPixmap(mOptions->Preferences.mHighlightNewPartsColor, ui->HighlightNewPartsColor);
+	SetButtonPixmap(mOptions->Preferences.mGridStudColor, ui->gridStudColor);
+	SetButtonPixmap(mOptions->Preferences.mGridLineColor, ui->gridLineColor);
+	SetButtonPixmap(mOptions->Preferences.mViewSphereColor, ui->ViewSphereColorButton);
+	SetButtonPixmap(mOptions->Preferences.mViewSphereTextColor, ui->ViewSphereTextColorButton);
+	SetButtonPixmap(mOptions->Preferences.mViewSphereHighlightColor, ui->ViewSphereHighlightColorButton);
+	SetButtonPixmap(mOptions->Preferences.mObjectSelectedColor, ui->ObjectSelectedColorButton);
+	SetButtonPixmap(mOptions->Preferences.mObjectFocusedColor, ui->ObjectFocusedColorButton);
+	SetButtonPixmap(mOptions->Preferences.mCameraColor, ui->CameraColorButton);
+	SetButtonPixmap(mOptions->Preferences.mLightColor, ui->LightColorButton);
+	SetButtonPixmap(mOptions->Preferences.mControlPointColor, ui->ControlPointColorButton);
+	SetButtonPixmap(mOptions->Preferences.mControlPointFocusedColor, ui->ControlPointFocusedColorButton);
+
+	StudStyleComboCurrentIndexChanged(ui->studStyleCombo->currentIndex());
+	AntiAliasingToggled();
+	AutomateEdgeColorToggled();
+	EdgeLinesToggled();
+	LineWidthSliderValueChanged();
+	MeshLODSliderValueChanged();
+	FadeStepsToggled();
+	HighlightNewPartsToggled();
+	GridStudsToggled();
+	GridLinesToggled();
+	ViewSphereSizeComboCurrentIndexChanged(ui->ViewSphereSizeCombo->currentIndex());
+	PreviewViewSphereSizeComboCurrentIndexChanged(ui->PreviewViewSphereSizeCombo->currentIndex());
+
+	updateCategories();
+	ui->categoriesTree->setCurrentItem(ui->categoriesTree->topLevelItem(0));
+
+	updateCommandList();
+	new lcTreeWidgetColumnStretcher(ui->commandList, 0);
+	commandChanged(nullptr);
+
+	UpdateMouseTree();
+	ui->mouseTree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+	ui->mouseTree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+	ui->mouseTree->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+	MouseTreeItemChanged(nullptr);
+}
+
+lcPreferencesDialog::~lcPreferencesDialog()
+{
+	delete ui;
+}
+
+void lcPreferencesDialog::accept()
+{
+	int gridLineSpacing = ui->gridLineSpacing->text().toInt();
+	if (gridLineSpacing < 1)
+	{
+		QMessageBox::information(this, "LeoCAD", tr("Grid spacing must be greater than 0."));
+		return;
+	}
+
+	mOptions->LibraryPath = ui->partsLibrary->text();
+	mOptions->MinifigSettingsPath = ui->MinifigSettingsEdit->text();
+	mOptions->ColorConfigPath = ui->ColorConfigEdit->text();
+	mOptions->POVRayPath = ui->povrayExecutable->text();
+	mOptions->LGEOPath = ui->lgeoPath->text();
+	mOptions->DefaultAuthor = ui->authorName->text();
+	mOptions->Preferences.mMouseSensitivity = ui->mouseSensitivity->value();
+	mOptions->Preferences.mColorTheme = static_cast<lcColorTheme>(ui->ColorTheme->currentIndex());
+	mOptions->Preferences.mAutomateEdgeColor = ui->AutomateEdgeColor->isChecked();
+
+	int Language = ui->Language->currentIndex();
+	if (Language < 0 || Language > static_cast<int>(LC_ARRAY_COUNT(gLanguageLocales)))
+		Language = 0;
+	mOptions->Language = gLanguageLocales[Language];
+
+	mOptions->CheckForUpdates = ui->checkForUpdates->currentIndex();
+	mOptions->Preferences.mFixedAxes = ui->fixedDirectionKeys->isChecked();
+	mOptions->Preferences.mAutoLoadMostRecent = ui->autoLoadMostRecent->isChecked();
+	mOptions->Preferences.mRestoreTabLayout = ui->RestoreTabLayout->isChecked();
+
+	if (!ui->antiAliasing->isChecked())
+		mOptions->AASamples = 1;
+	else if (ui->antiAliasingSamples->currentIndex() == 2)
+		mOptions->AASamples = 8;
+	else if (ui->antiAliasingSamples->currentIndex() == 1)
+		mOptions->AASamples = 4;
+	else
+		mOptions->AASamples = 2;
+
+	mOptions->Preferences.mDrawEdgeLines = ui->edgeLines->isChecked();
+	mOptions->Preferences.mDrawConditionalLines = ui->ConditionalLinesCheckBox->isChecked();
+	mOptions->Preferences.mLineWidth = mLineWidthRange[0] + static_cast<float>(ui->LineWidthSlider->value()) * mLineWidthGranularity;
+	mOptions->Preferences.mAllowLOD = ui->MeshLOD->isChecked();
+	mOptions->Preferences.mMeshLODDistance = ui->MeshLODSlider->value() * mMeshLODMultiplier;
+	mOptions->Preferences.mFadeSteps = ui->FadeSteps->isChecked();
+	mOptions->Preferences.mHighlightNewParts = ui->HighlightNewParts->isChecked();
+
+	mOptions->Preferences.mDrawGridStuds = ui->gridStuds->isChecked();
+	mOptions->Preferences.mDrawGridLines = ui->gridLines->isChecked();
+	mOptions->Preferences.mGridLineSpacing = gridLineSpacing;
+	mOptions->Preferences.mDrawGridOrigin = ui->GridOriginCheckBox->isChecked();
+
+	mOptions->Preferences.mBackgroundGradient = ui->BackgroundGradientRadio->isChecked();
+	mOptions->Preferences.mDrawAxes = ui->AxisIconCheckBox->isChecked();
+	mOptions->Preferences.mAxisIconLocation = (lcAxisIconLocation)ui->AxisIconLocationCombo->currentIndex();
+	mOptions->Preferences.mViewSphereEnabled = ui->ViewSphereSizeCombo->currentIndex() > 0;
+	mOptions->Preferences.mViewSphereLocation = (lcViewSphereLocation)ui->ViewSphereLocationCombo->currentIndex();
+
+	switch (ui->ViewSphereSizeCombo->currentIndex())
+	{
+	case 3:
+		mOptions->Preferences.mViewSphereSize = 200;
+		break;
+	case 2:
+		mOptions->Preferences.mViewSphereSize = 100;
+		break;
+	case 1:
+		mOptions->Preferences.mViewSphereSize = 50;
+		break;
+	}
+
+	mOptions->Preferences.mShadingMode = (lcShadingMode)ui->ShadingMode->currentIndex();
+
+	mOptions->StudStyle = static_cast<lcStudStyle>(ui->studStyleCombo->currentIndex());
+
+	mOptions->Preferences.mDrawPreviewAxis = ui->PreviewAxisIconCheckBox->isChecked();
+	mOptions->Preferences.mPreviewViewSphereEnabled = ui->PreviewViewSphereSizeCombo->currentIndex() > 0;
+	mOptions->Preferences.mPreviewViewSphereLocation = (lcViewSphereLocation)ui->PreviewViewSphereLocationCombo->currentIndex();
+
+	switch (ui->PreviewViewSphereSizeCombo->currentIndex())
+	{
+	case 3:
+		mOptions->Preferences.mPreviewViewSphereSize = 100;
+		break;
+	case 2:
+		mOptions->Preferences.mPreviewViewSphereSize = 75;
+		break;
+	case 1:
+		mOptions->Preferences.mPreviewViewSphereSize = 50;
+		break;
+	}
+
+	QDialog::accept();
+}
+
+void lcPreferencesDialog::PartsLibraryBrowseClicked()
+{
+	QString result = QFileDialog::getExistingDirectory(this, tr("Select Parts Library Folder"), ui->partsLibrary->text());
+
+	if (!result.isEmpty())
+		ui->partsLibrary->setText(QDir::toNativeSeparators(result));
+}
+
+void lcPreferencesDialog::PartsArchiveBrowseClicked()
+{
+	QString result = QFileDialog::getOpenFileName(this, tr("Select Parts Library Archive"), ui->partsLibrary->text(), tr("Supported Archives (*.zip *.bin);;All Files (*.*)"));
+
+	if (!result.isEmpty())
+		ui->partsLibrary->setText(QDir::toNativeSeparators(result));
+}
+
+void lcPreferencesDialog::BlenderAddonSettingsButtonClicked()
+{
+	int Width = 1280;
+	int Height = 720;
+	double Scale = 1.0f;
+
+	lcBlenderPreferencesDialog::GetBlenderPreferences(
+		Width,
+		Height,
+		Scale,
+		this);
+
+	Q_UNUSED(Width)
+	Q_UNUSED(Height)
+	Q_UNUSED(Scale)
+}
+
+void lcPreferencesDialog::ColorConfigBrowseButtonClicked()
+{
+	QString Result = QFileDialog::getOpenFileName(this, tr("Select Color Configuration File"), ui->ColorConfigEdit->text(), tr("Settings Files (*.ldr);;All Files (*.*)"));
+
+	if (!Result.isEmpty())
+		ui->ColorConfigEdit->setText(QDir::toNativeSeparators(Result));
+}
+
+void lcPreferencesDialog::MinifigSettingsBrowseButtonClicked()
+{
+	QString Result = QFileDialog::getOpenFileName(this, tr("Select Minifig Settings File"), ui->MinifigSettingsEdit->text(), tr("Settings Files (*.ini);;All Files (*.*)"));
+
+	if (!Result.isEmpty())
+		ui->MinifigSettingsEdit->setText(QDir::toNativeSeparators(Result));
+}
+
+void lcPreferencesDialog::PovrayExecutableBrowseClicked()
+{
+#ifdef Q_OS_WIN
+	QString filter(tr("Executable Files (*.exe);;All Files (*.*)"));
+#else
+	QString filter(tr("All Files (*.*)"));
+#endif
+
+	QString result = QFileDialog::getOpenFileName(this, tr("Select POV-Ray Executable"), ui->povrayExecutable->text(), filter);
+
+	if (!result.isEmpty())
+		ui->povrayExecutable->setText(QDir::toNativeSeparators(result));
+}
+
+void lcPreferencesDialog::LgeoPathBrowseClicked()
+{
+	QString result = QFileDialog::getExistingDirectory(this, tr("Open LGEO Folder"), ui->lgeoPath->text());
+
+	if (!result.isEmpty())
+		ui->lgeoPath->setText(QDir::toNativeSeparators(result));
+}
+
+void lcPreferencesDialog::ColorThemeCurrentIndexChanged(int Index)
+{
+	Q_UNUSED(Index);
+
+	if (QMessageBox::question(this, tr("Reset Colors"), tr("Would you like to also reset the interface colors to match the color theme?")) == QMessageBox::Yes)
+		mOptions->Preferences.SetInterfaceColors(static_cast<lcColorTheme>(ui->ColorTheme->currentIndex()));
+}
+
+void lcPreferencesDialog::ColorButtonClicked()
+{
+	QObject* Button = sender();
+	QString Title;
+	quint32* Color = nullptr;
+	QColorDialog::ColorDialogOptions DialogOptions;
+
+	if (Button == ui->BackgroundSolidColorButton)
+	{
+		Color = &mOptions->Preferences.mBackgroundSolidColor;
+		Title = tr("Select Background Color");
+	}
+	else if (Button == ui->BackgroundGradient1ColorButton)
+	{
+		Color = &mOptions->Preferences.mBackgroundGradientColorTop;
+		Title = tr("Select Gradient Top Color");
+	}
+	else if (Button == ui->BackgroundGradient2ColorButton)
+	{
+		Color = &mOptions->Preferences.mBackgroundGradientColorBottom;
+		Title = tr("Select Gradient Bottom Color");
+	}
+	else if (Button == ui->AxesColorButton)
+	{
+		Color = &mOptions->Preferences.mAxesColor;
+		Title = tr("Select Axes Color");
+	}
+	else if (Button == ui->TextColorButton)
+	{
+		Color = &mOptions->Preferences.mTextColor;
+		Title = tr("Select Text Color");
+	}
+	else if (Button == ui->MarqueeBorderColorButton)
+	{
+		Color = &mOptions->Preferences.mMarqueeBorderColor;
+		Title = tr("Select Marquee Border Color");
+	}
+	else if (Button == ui->MarqueeFillColorButton)
+	{
+		Color = &mOptions->Preferences.mMarqueeFillColor;
+		Title = tr("Select Marquee Fill Color");
+		DialogOptions = QColorDialog::ShowAlphaChannel;
+	}
+	else if (Button == ui->OverlayColorButton)
+	{
+		Color = &mOptions->Preferences.mOverlayColor;
+		Title = tr("Select Overlay Color");
+	}
+	else if (Button == ui->ActiveViewColorButton)
+	{
+		Color = &mOptions->Preferences.mActiveViewColor;
+		Title = tr("Select Active View Color");
+	}
+	else if (Button == ui->InactiveViewColorButton)
+	{
+		Color = &mOptions->Preferences.mInactiveViewColor;
+		Title = tr("Select Inactive View Color");
+	}
+	else if (Button == ui->FadeStepsColor)
+	{
+		Color = &mOptions->Preferences.mFadeStepsColor;
+		Title = tr("Select Fade Color");
+		DialogOptions = QColorDialog::ShowAlphaChannel;
+	}
+	else if (Button == ui->HighlightNewPartsColor)
+	{
+		Color = &mOptions->Preferences.mHighlightNewPartsColor;
+		Title = tr("Select Highlight Color");
+		DialogOptions = QColorDialog::ShowAlphaChannel;
+	}
+	else if (Button == ui->gridStudColor)
+	{
+		Color = &mOptions->Preferences.mGridStudColor;
+		Title = tr("Select Grid Stud Color");
+		DialogOptions = QColorDialog::ShowAlphaChannel;
+	}
+	else if (Button == ui->gridLineColor)
+	{
+		Color = &mOptions->Preferences.mGridLineColor;
+		Title = tr("Select Grid Line Color");
+	}
+	else if (Button == ui->ViewSphereColorButton)
+	{
+		Color = &mOptions->Preferences.mViewSphereColor;
+		Title = tr("Select View Sphere Color");
+	}
+	else if (Button == ui->ViewSphereTextColorButton)
+	{
+		Color = &mOptions->Preferences.mViewSphereTextColor;
+		Title = tr("Select View Sphere Text Color");
+	}
+	else if (Button == ui->ViewSphereHighlightColorButton)
+	{
+		Color = &mOptions->Preferences.mViewSphereHighlightColor;
+		Title = tr("Select View Sphere Highlight Color");
+	}
+	else if (Button == ui->ObjectSelectedColorButton)
+	{
+		Color = &mOptions->Preferences.mObjectSelectedColor;
+		Title = tr("Select Object Selected Color");
+	}
+	else if (Button == ui->ObjectFocusedColorButton)
+	{
+		Color = &mOptions->Preferences.mObjectFocusedColor;
+		Title = tr("Select Object Focused Color");
+	}
+	else if (Button == ui->CameraColorButton)
+	{
+		Color = &mOptions->Preferences.mCameraColor;
+		Title = tr("Select Camera Color");
+	}
+	else if (Button == ui->LightColorButton)
+	{
+		Color = &mOptions->Preferences.mLightColor;
+		Title = tr("Select Light Color");
+	}
+	else if (Button == ui->ControlPointColorButton)
+	{
+		Color = &mOptions->Preferences.mControlPointColor;
+		Title = tr("Select Control Point Color");
+		DialogOptions = QColorDialog::ShowAlphaChannel;
+	}
+	else if (Button == ui->ControlPointFocusedColorButton)
+	{
+		Color = &mOptions->Preferences.mControlPointFocusedColor;
+		Title = tr("Select Control Point Focused Color");
+		DialogOptions = QColorDialog::ShowAlphaChannel;
+	}
+	else
+		return;
+
+	QColor oldColor = QColor(LC_RGBA_RED(*Color), LC_RGBA_GREEN(*Color), LC_RGBA_BLUE(*Color), LC_RGBA_ALPHA(*Color));
+	QColor newColor = QColorDialog::getColor(oldColor, this, Title, DialogOptions);
+
+	if (newColor == oldColor || !newColor.isValid())
+		return;
+
+	*Color = LC_RGBA(newColor.red(), newColor.green(), newColor.blue(), newColor.alpha());
+
+	QPixmap pix(12, 12);
+
+	newColor.setAlpha(255);
+	pix.fill(newColor);
+	((QToolButton*)Button)->setIcon(pix);
+}
+
+void lcPreferencesDialog::AntiAliasingToggled()
+{
+	ui->antiAliasingSamples->setEnabled(ui->antiAliasing->isChecked());
+}
+
+void lcPreferencesDialog::EdgeLinesToggled()
+{
+	const bool Enable = ui->edgeLines->isChecked() || ui->ConditionalLinesCheckBox->isChecked();
+
+	ui->LineWidthSlider->setEnabled(Enable);
+	ui->LineWidthLabel->setEnabled(Enable);
+}
+
+void lcPreferencesDialog::ConditionalLinesCheckBoxToggled()
+{
+	const bool Enable = ui->edgeLines->isChecked() || ui->ConditionalLinesCheckBox->isChecked();
+
+	ui->LineWidthSlider->setEnabled(Enable);
+	ui->LineWidthLabel->setEnabled(Enable);
+}
+
+void lcPreferencesDialog::LineWidthSliderValueChanged()
+{
+	float Value = mLineWidthRange[0] + static_cast<float>(ui->LineWidthSlider->value()) * mLineWidthGranularity;
+	ui->LineWidthLabel->setText(QString::number(Value));
+}
+
+void lcPreferencesDialog::MeshLODSliderValueChanged()
+{
+	float Value = ui->MeshLODSlider->value() * mMeshLODMultiplier;
+	ui->MeshLODLabel->setText(QString::number(static_cast<int>(Value)));
+}
+
+void lcPreferencesDialog::FadeStepsToggled()
+{
+	ui->FadeStepsColor->setEnabled(ui->FadeSteps->isChecked());
+}
+
+void lcPreferencesDialog::HighlightNewPartsToggled()
+{
+	ui->HighlightNewPartsColor->setEnabled(ui->HighlightNewParts->isChecked());
+}
+
+void lcPreferencesDialog::GridStudsToggled()
+{
+	ui->gridStudColor->setEnabled(ui->gridStuds->isChecked());
+}
+
+void lcPreferencesDialog::GridLinesToggled()
+{
+	ui->gridLineColor->setEnabled(ui->gridLines->isChecked());
+	ui->gridLineSpacing->setEnabled(ui->gridLines->isChecked());
+}
+
+void lcPreferencesDialog::PreviewViewSphereSizeComboCurrentIndexChanged(int Index)
+{
+	ui->PreviewViewSphereLocationCombo->setEnabled(Index != 0);
+}
+
+void lcPreferencesDialog::ViewSphereSizeComboCurrentIndexChanged(int Index)
+{
+	ui->ViewSphereLocationCombo->setEnabled(Index != 0);
+}
+
+void lcPreferencesDialog::AutomateEdgeColorToggled()
+{
+	ui->AutomateEdgeColorButton->setEnabled(ui->AutomateEdgeColor->isChecked());
+}
+
+void lcPreferencesDialog::StudStyleComboCurrentIndexChanged(int index)
+{
+	ui->HighContrastButton->setEnabled(lcIsHighContrast(static_cast<lcStudStyle>(index)));
+}
+
+void lcPreferencesDialog::AutomateEdgeColor()
+{
+	lcAutomateEdgeColorDialog Dialog(this, sender() == ui->HighContrastButton);
+	if (Dialog.exec() == QDialog::Accepted)
+	{
+		mOptions->Preferences.mStudCylinderColorEnabled = Dialog.mStudCylinderColorEnabled;
+		mOptions->Preferences.mStudCylinderColor = Dialog.mStudCylinderColor;
+		mOptions->Preferences.mPartEdgeColorEnabled = Dialog.mPartEdgeColorEnabled;
+		mOptions->Preferences.mPartEdgeColor = Dialog.mPartEdgeColor;
+		mOptions->Preferences.mBlackEdgeColorEnabled = Dialog.mBlackEdgeColorEnabled;
+		mOptions->Preferences.mBlackEdgeColor = Dialog.mBlackEdgeColor;
+		mOptions->Preferences.mDarkEdgeColorEnabled = Dialog.mDarkEdgeColorEnabled;
+		mOptions->Preferences.mDarkEdgeColor = Dialog.mDarkEdgeColor;
+		mOptions->Preferences.mPartEdgeContrast = Dialog.mPartEdgeContrast;
+		mOptions->Preferences.mPartColorValueLDIndex = Dialog.mPartColorValueLDIndex;
+	}
+}
+
+void lcPreferencesDialog::updateCategories()
+{
+	QTreeWidgetItem* CategoryItem;
+	QTreeWidget* CategoriesTree = ui->categoriesTree;
+	QSignalBlocker Blocker(CategoriesTree->model());
+
+	CategoriesTree->clear();
+
+	for (int CategoryIndex = 0; CategoryIndex < static_cast<int>(mOptions->Categories.size()); CategoryIndex++)
+	{
+		CategoryItem = new QTreeWidgetItem(CategoriesTree, QStringList(mOptions->Categories[CategoryIndex].Name));
+		CategoryItem->setData(0, CategoryRole, QVariant(CategoryIndex));
+		CategoryItem->setFlags(CategoryItem->flags() & ~Qt::ItemFlag::ItemIsDropEnabled);
+	}
+
+	CategoryItem = new QTreeWidgetItem(CategoriesTree, QStringList(tr("Unassigned")));
+	CategoryItem->setData(0, CategoryRole, QVariant(-1));
+	CategoryItem->setFlags(CategoryItem->flags() & ~Qt::ItemFlag::ItemIsDropEnabled);
+}
+
+void lcPreferencesDialog::updateParts()
+{
+	lcPiecesLibrary *Library = lcGetPiecesLibrary();
+	QTreeWidget *tree = ui->partsTree;
+
+	tree->clear();
+
+	QList<QTreeWidgetItem*> selectedItems = ui->categoriesTree->selectedItems();
+
+	if (selectedItems.empty())
+		return;
+
+	QTreeWidgetItem *categoryItem = selectedItems.first();
+	int categoryIndex = categoryItem->data(0, CategoryRole).toInt();
+
+	if (categoryIndex != -1)
+	{
+		std::vector<PieceInfo*> SingleParts, GroupedParts;
+
+		Library->GetCategoryEntries(mOptions->Categories[categoryIndex].Keywords.constData(), false, SingleParts, GroupedParts);
+
+		for (PieceInfo* Info : SingleParts)
+		{
+			QStringList rowList(Info->m_strDescription);
+			rowList.append(Info->mFileName);
+
+			new QTreeWidgetItem(tree, rowList);
+		}
+	}
+	else
+	{
+		for (const auto& PartIt : Library->mPieces)
+		{
+			PieceInfo* Info = PartIt.second;
+
+			for (categoryIndex = 0; categoryIndex < static_cast<int>(mOptions->Categories.size()); categoryIndex++)
+			{
+				if (Library->PieceInCategory(Info, mOptions->Categories[categoryIndex].Keywords.constData()))
+					break;
+			}
+
+			if (categoryIndex == static_cast<int>(mOptions->Categories.size()))
+			{
+				QStringList rowList(Info->m_strDescription);
+				rowList.append(Info->mFileName);
+
+				new QTreeWidgetItem(tree, rowList);
+			}
+		}
+	}
+
+	tree->resizeColumnToContents(0);
+	tree->resizeColumnToContents(1);
+}
+
+void lcPreferencesDialog::CategoriesDropped(const QModelIndex& Parent, int First, int Last)
+{
+	Q_UNUSED(Parent);
+	Q_UNUSED(First);
+	Q_UNUSED(Last);
+
+	std::vector<lcLibraryCategory> Categories;
+
+	for (int Row = 0; Row < ui->categoriesTree->topLevelItemCount(); Row++)
+	{
+		QTreeWidgetItem* CategoryItem = ui->categoriesTree->topLevelItem(Row);
+		int CategoryIndex = CategoryItem->data(0, CategoryRole).toInt();
+
+		if (CategoryIndex >= 0 && CategoryIndex < static_cast<int>(mOptions->Categories.size()))
+		{
+			Categories.emplace_back(mOptions->Categories[CategoryIndex]);
+			CategoryItem->setData(0, CategoryRole, Row);
+		}
+	}
+
+	mOptions->CategoriesModified = true;
+	mOptions->CategoriesDefault = false;
+	mOptions->Categories = std::move(Categories);
+}
+
+void lcPreferencesDialog::NewCategoryClicked()
+{
+	lcLibraryCategory category;
+
+	lcCategoryDialog dialog(this, &category);
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	mOptions->CategoriesModified = true;
+	mOptions->CategoriesDefault = false;
+	mOptions->Categories.emplace_back(std::move(category));
+
+	updateCategories();
+	ui->categoriesTree->setCurrentItem(ui->categoriesTree->topLevelItem(static_cast<int>(mOptions->Categories.size()) - 1));
+}
+
+void lcPreferencesDialog::EditCategoryClicked()
+{
+	QList<QTreeWidgetItem*> selectedItems = ui->categoriesTree->selectedItems();
+
+	if (selectedItems.empty())
+		return;
+
+	QTreeWidgetItem *categoryItem = selectedItems.first();
+	int categoryIndex = categoryItem->data(0, CategoryRole).toInt();
+
+	if (categoryIndex == -1)
+		return;
+
+	lcCategoryDialog dialog(this, &mOptions->Categories[categoryIndex]);
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	mOptions->CategoriesModified = true;
+	mOptions->CategoriesDefault = false;
+
+	updateCategories();
+	ui->categoriesTree->setCurrentItem(ui->categoriesTree->topLevelItem(categoryIndex));
+}
+
+void lcPreferencesDialog::DeleteCategoryClicked()
+{
+	QList<QTreeWidgetItem*> selectedItems = ui->categoriesTree->selectedItems();
+
+	if (selectedItems.empty())
+		return;
+
+	QTreeWidgetItem *categoryItem = selectedItems.first();
+	int categoryIndex = categoryItem->data(0, CategoryRole).toInt();
+
+	if (categoryIndex == -1)
+		return;
+
+	QString question = tr("Are you sure you want to delete the category '%1'?").arg(mOptions->Categories[categoryIndex].Name);
+	if (QMessageBox::question(this, "LeoCAD", question, QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+		return;
+
+	mOptions->CategoriesModified = true;
+	mOptions->CategoriesDefault = false;
+	mOptions->Categories.erase(mOptions->Categories.begin() + categoryIndex);
+
+	updateCategories();
+}
+
+void lcPreferencesDialog::ImportCategoriesClicked()
+{
+	QString FileName = QFileDialog::getOpenFileName(this, tr("Import Categories"), "", tr("Text Files (*.txt);;All Files (*.*)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	std::vector<lcLibraryCategory> Categories;
+	if (!lcLoadCategories(FileName, Categories))
+	{
+		QMessageBox::warning(this, "LeoCAD", tr("Error loading categories file."));
+		return;
+	}
+
+	mOptions->Categories = Categories;
+	mOptions->CategoriesModified = true;
+	mOptions->CategoriesDefault = false;
+}
+
+void lcPreferencesDialog::ExportCategoriesClicked()
+{
+	QString FileName = QFileDialog::getSaveFileName(this, tr("Export Categories"), "", tr("Text Files (*.txt);;All Files (*.*)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	if (!lcSaveCategories(FileName, mOptions->Categories))
+	{
+		QMessageBox::warning(this, "LeoCAD", tr("Error saving categories file."));
+		return;
+	}
+}
+
+void lcPreferencesDialog::ResetCategoriesClicked()
+{
+	if (QMessageBox::question(this, "LeoCAD", tr("Are you sure you want to load the default categories?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+		return;
+
+	lcResetCategories(mOptions->Categories);
+
+	mOptions->CategoriesModified = true;
+	mOptions->CategoriesDefault = true;
+
+	updateCategories();
+}
+
+bool lcPreferencesDialog::eventFilter(QObject *object, QEvent *event)
+{
+	Q_UNUSED(object);
+
+	if (event->type() == QEvent::KeyPress)
+	{
+		QKeyEvent *keyEvent = static_cast<QKeyEvent*>(event);
+
+		int nextKey = keyEvent->key();
+		if (nextKey == Qt::Key_Control || nextKey == Qt::Key_Shift || nextKey == Qt::Key_Meta || nextKey == Qt::Key_Alt)
+			return true;
+
+		Qt::KeyboardModifiers state = keyEvent->modifiers();
+		QString text = QKeySequence(nextKey).toString();
+		if ((state & Qt::ShiftModifier) && (text.isEmpty() || !text.at(0).isPrint() || text.at(0).isLetter() || text.at(0).isSpace()))
+			nextKey |= Qt::SHIFT;
+		if (state & Qt::ControlModifier)
+			nextKey |= Qt::CTRL;
+		if (state & Qt::MetaModifier)
+			nextKey |= Qt::META;
+		if (state & Qt::AltModifier)
+			nextKey |= Qt::ALT;
+
+		QKeySequence ks(nextKey);
+		ui->shortcutEdit->setText(ks.toString(QKeySequence::NativeText));
+		keyEvent->accept();
+
+		return true;
+	}
+
+	if (event->type() == QEvent::Shortcut || event->type() == QEvent::KeyRelease || event->type() == QEvent::ShortcutOverride)
+	{
+		event->accept();
+		return true;
+	}
+
+	return QDialog::eventFilter(object, event);
+}
+
+void lcPreferencesDialog::updateCommandList()
+{
+	ui->commandList->clear();
+	QMap<QString, QTreeWidgetItem*> sections;
+
+	for (unsigned int actionIdx = 0; actionIdx < LC_NUM_COMMANDS; actionIdx++)
+	{
+		if (!gCommands[actionIdx].ID[0])
+			continue;
+
+		const QString identifier = tr(gCommands[actionIdx].ID);
+
+		qsizetype pos = identifier.indexOf(QLatin1Char('.'));
+		qsizetype subPos = identifier.indexOf(QLatin1Char('.'), pos + 1);
+
+		if (subPos == -1)
+			subPos = pos;
+
+		const QString parentSection = identifier.left(pos);
+
+		if (subPos != pos)
+		{
+			if (!sections.contains(parentSection))
+			{
+				QTreeWidgetItem *categoryItem = new QTreeWidgetItem(ui->commandList, QStringList(parentSection));
+				QFont f = categoryItem->font(0);
+				f.setBold(true);
+				categoryItem->setFont(0, f);
+				sections.insert(parentSection, categoryItem);
+				ui->commandList->expandItem(categoryItem);
+			}
+		}
+
+		const QString section = identifier.left(subPos);
+		const QString subId = identifier.mid(subPos + 1);
+
+		if (!sections.contains(section))
+		{
+			QTreeWidgetItem *parent = sections[parentSection];
+			QTreeWidgetItem *categoryItem;
+			QString subSection;
+
+			if (pos != subPos)
+				subSection = identifier.mid(pos + 1, subPos - pos - 1);
+			else
+				subSection = section;
+
+			if (parent)
+				categoryItem = new QTreeWidgetItem(parent, QStringList(subSection));
+			else
+				categoryItem = new QTreeWidgetItem(ui->commandList, QStringList(subSection));
+
+			QFont f = categoryItem->font(0);
+			f.setBold(true);
+			categoryItem->setFont(0, f);
+			sections.insert(section, categoryItem);
+			ui->commandList->expandItem(categoryItem);
+		}
+
+		QTreeWidgetItem *item = new QTreeWidgetItem;
+		QKeySequence sequence(mOptions->KeyboardShortcuts.mShortcuts[actionIdx]);
+		item->setText(0, qApp->translate("Menu", gCommands[actionIdx].MenuName).remove('&').remove(QLatin1String("...")));
+		item->setText(1, sequence.toString(QKeySequence::NativeText));
+		item->setData(0, Qt::UserRole, QVariant::fromValue(actionIdx));
+
+		if (mOptions->KeyboardShortcuts.mShortcuts[actionIdx] != gCommands[actionIdx].DefaultShortcut)
+			setShortcutModified(item, true);
+
+		sections[section]->addChild(item);
+	}
+}
+
+void lcPreferencesDialog::setShortcutModified(QTreeWidgetItem *treeItem, bool modified)
+{
+	QFont font = treeItem->font(0);
+	font.setItalic(modified);
+	treeItem->setFont(0, font);
+	font.setBold(modified);
+	treeItem->setFont(1, font);
+}
+
+void lcPreferencesDialog::commandChanged(QTreeWidgetItem *current)
+{
+	if (!current || !current->data(0, Qt::UserRole).isValid())
+	{
+		ui->shortcutEdit->setText(QString());
+		ui->shortcutGroup->setEnabled(false);
+		return;
+	}
+
+	ui->shortcutGroup->setEnabled(true);
+
+	int shortcutIndex = qvariant_cast<int>(current->data(0, Qt::UserRole));
+	QKeySequence key(mOptions->KeyboardShortcuts.mShortcuts[shortcutIndex]);
+	ui->shortcutEdit->setText(key.toString(QKeySequence::NativeText));
+}
+
+void lcPreferencesDialog::KeyboardFilterEditTextEdited(const QString& Text)
+{
+	if (Text.isEmpty())
+	{
+		std::function<void(QTreeWidgetItem*)> ShowItems = [&ShowItems](QTreeWidgetItem* ParentItem)
+		{
+			for (int ChildIdx = 0; ChildIdx < ParentItem->childCount(); ChildIdx++)
+				ShowItems(ParentItem->child(ChildIdx));
+
+			ParentItem->setHidden(false);
+		};
+
+		ShowItems(ui->commandList->invisibleRootItem());
+	}
+	else
+	{
+		std::function<bool(QTreeWidgetItem*,bool)> ShowItems = [&ShowItems, &Text](QTreeWidgetItem* ParentItem, bool ForceVisible)
+		{
+			ForceVisible |= ParentItem->text(0).contains(Text, Qt::CaseInsensitive) || ParentItem->text(1).contains(Text, Qt::CaseInsensitive);
+			bool Visible = ForceVisible;
+
+			for (int ChildIdx = 0; ChildIdx < ParentItem->childCount(); ChildIdx++)
+				Visible |= ShowItems(ParentItem->child(ChildIdx), ForceVisible);
+
+			ParentItem->setHidden(!Visible);
+
+			return Visible;
+		};
+
+		ShowItems(ui->commandList->invisibleRootItem(), false);
+	}
+}
+
+void lcPreferencesDialog::ShortcutAssignClicked()
+{
+	QTreeWidgetItem* CurrentItem = ui->commandList->currentItem();
+
+	if (!CurrentItem || !CurrentItem->data(0, Qt::UserRole).isValid())
+		return;
+
+	uint ShortcutIndex = CurrentItem->data(0, Qt::UserRole).toUInt();
+	QString (&Shortcuts)[LC_NUM_COMMANDS] = mOptions->KeyboardShortcuts.mShortcuts;
+
+	if (ShortcutIndex >= LC_ARRAY_COUNT(Shortcuts))
+		return;
+
+	QString NewShortcut = ui->shortcutEdit->text();
+
+	if (!NewShortcut.isEmpty())
+	{
+		for (uint ExistingIndex = 0; ExistingIndex < LC_ARRAY_COUNT(Shortcuts); ExistingIndex++)
+		{
+			if (NewShortcut == Shortcuts[ExistingIndex] && ExistingIndex != ShortcutIndex)
+			{
+				QString ActionText = qApp->translate("Menu", gCommands[ExistingIndex].MenuName).remove('&').remove(QLatin1String("..."));
+				QString QuestionText = tr("The shortcut '%1' is already assigned to '%2'. Do you want to replace it?").arg(NewShortcut, ActionText);
+
+				if (QMessageBox::question(this, tr("Override Shortcut"), QuestionText, QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+					return;
+
+				mOptions->KeyboardShortcuts.mShortcuts[ExistingIndex].clear();
+
+				std::function<QTreeWidgetItem* (QTreeWidgetItem*)> FindItem = [&FindItem, ExistingIndex](QTreeWidgetItem* ParentItem) -> QTreeWidgetItem*
+				{
+					for (int ChildIdx = 0; ChildIdx < ParentItem->childCount(); ChildIdx++)
+					{
+						QTreeWidgetItem* ChildItem = ParentItem->child(ChildIdx);
+						uint ChildIndex = ChildItem->data(0, Qt::UserRole).toUInt();
+
+						if (ChildIndex == ExistingIndex)
+							return ChildItem;
+
+						QTreeWidgetItem* ExistingItem = FindItem(ChildItem);
+
+						if (ExistingItem)
+							return ExistingItem;
+					}
+
+					return nullptr;
+				};
+
+				QTreeWidgetItem* ExistingItem = FindItem(ui->commandList->invisibleRootItem());
+
+				if (ExistingItem)
+				{
+					ExistingItem->setText(1, QString());
+					setShortcutModified(ExistingItem, gCommands[ShortcutIndex].DefaultShortcut[0] != 0);
+				}
+			}
+		}
+	}
+
+	mOptions->KeyboardShortcuts.mShortcuts[ShortcutIndex] = NewShortcut;
+	CurrentItem->setText(1, NewShortcut);
+
+	setShortcutModified(CurrentItem, mOptions->KeyboardShortcuts.mShortcuts[ShortcutIndex] != gCommands[ShortcutIndex].DefaultShortcut);
+
+	mOptions->KeyboardShortcutsModified = true;
+	mOptions->KeyboardShortcutsDefault = false;
+}
+
+void lcPreferencesDialog::ShortcutRemoveClicked()
+{
+	ui->shortcutEdit->setText(QString());
+
+	ShortcutAssignClicked();
+}
+
+void lcPreferencesDialog::ShortcutsImportClicked()
+{
+	QString FileName = QFileDialog::getOpenFileName(this, tr("Import shortcuts"), "", tr("Text Files (*.txt);;All Files (*.*)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	lcKeyboardShortcuts Shortcuts;
+	if (!Shortcuts.Load(FileName))
+	{
+		QMessageBox::warning(this, "LeoCAD", tr("Error loading keyboard shortcuts file."));
+		return;
+	}
+
+	mOptions->KeyboardShortcuts = Shortcuts;
+
+	mOptions->KeyboardShortcutsModified = true;
+	mOptions->KeyboardShortcutsDefault = false;
+}
+
+void lcPreferencesDialog::ShortcutsExportClicked()
+{
+	QString FileName = QFileDialog::getSaveFileName(this, tr("Export shortcuts"), "", tr("Text Files (*.txt);;All Files (*.*)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	if (!mOptions->KeyboardShortcuts.Save(FileName))
+	{
+		QMessageBox::warning(this, "LeoCAD", tr("Error saving keyboard shortcuts file."));
+		return;
+	}
+}
+
+void lcPreferencesDialog::ShortcutsResetClicked()
+{
+	if (QMessageBox::question(this, "LeoCAD", tr("Are you sure you want to load the default keyboard shortcuts?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+		return;
+
+	mOptions->KeyboardShortcuts.Reset();
+	updateCommandList();
+
+	mOptions->KeyboardShortcutsModified = true;
+	mOptions->KeyboardShortcutsDefault = true;
+}
+
+void lcPreferencesDialog::UpdateMouseTree()
+{
+	ui->mouseTree->clear();
+
+	for (int ToolIdx = 0; ToolIdx < static_cast<int>(lcTool::Count); ToolIdx++)
+		UpdateMouseTreeItem(ToolIdx);
+}
+
+void lcPreferencesDialog::UpdateMouseTreeItem(int ItemIndex)
+{
+	auto GetShortcutText = [](Qt::MouseButton Button, Qt::KeyboardModifiers Modifiers)
+	{
+		QString Shortcut = QKeySequence(Modifiers).toString(QKeySequence::NativeText);
+
+		switch (Button)
+		{
+		case Qt::LeftButton:
+			Shortcut += tr("Left Button");
+			break;
+
+		case Qt::MiddleButton:
+			Shortcut += tr("Middle Button");
+			break;
+
+		case Qt::RightButton:
+			Shortcut += tr("Right Button");
+			break;
+
+		default:
+			Shortcut.clear();
+		}
+		return Shortcut;
+	};
+
+	QString Shortcut1 = GetShortcutText(mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button1, mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers1);
+	QString Shortcut2 = GetShortcutText(mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button2, mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers2);
+
+	QTreeWidgetItem* Item = ui->mouseTree->topLevelItem(ItemIndex);
+
+	if (Item)
+	{
+		Item->setText(1, Shortcut1);
+		Item->setText(2, Shortcut2);
+	}
+	else
+		new QTreeWidgetItem(ui->mouseTree, QStringList() << tr(gToolNames[ItemIndex]) << Shortcut1 << Shortcut2);
+}
+
+void lcPreferencesDialog::MouseAssignClicked()
+{
+	QTreeWidgetItem* Current = ui->mouseTree->currentItem();
+
+	if (!Current)
+		return;
+
+	int ButtonIndex = ui->mouseButton->currentIndex();
+	Qt::MouseButton Button = Qt::NoButton;
+	Qt::KeyboardModifiers Modifiers = Qt::NoModifier;
+
+	if (ButtonIndex)
+	{
+		switch (ButtonIndex)
+		{
+		case 1:
+			Button = Qt::LeftButton;
+			break;
+
+		case 2:
+			Button = Qt::MiddleButton;
+			break;
+
+		case 3:
+			Button = Qt::RightButton;
+			break;
+		}
+
+		if (ui->mouseControl->isChecked())
+			Modifiers |= Qt::ControlModifier;
+
+		if (ui->mouseShift->isChecked())
+			Modifiers |= Qt::ShiftModifier;
+
+		if (ui->mouseAlt->isChecked())
+			Modifiers |= Qt::AltModifier;
+
+		for (int ToolIdx = 0; ToolIdx < static_cast<int>(lcTool::Count); ToolIdx++)
+		{
+			if (ToolIdx == ButtonIndex)
+				continue;
+
+			if (mOptions->MouseShortcuts.mShortcuts[ToolIdx].Button2 == Button && mOptions->MouseShortcuts.mShortcuts[ToolIdx].Modifiers2 == Modifiers)
+			{
+				if (QMessageBox::question(this, tr("Override Shortcut"), tr("This shortcut is already assigned to '%1', do you want to replace it?").arg(tr(gToolNames[ToolIdx])), QMessageBox::Yes | QMessageBox::No) == QMessageBox::No)
+					return;
+
+				mOptions->MouseShortcuts.mShortcuts[ToolIdx].Button2 = Qt::NoButton;
+				mOptions->MouseShortcuts.mShortcuts[ToolIdx].Modifiers2 = Qt::NoModifier;
+			}
+
+			if (mOptions->MouseShortcuts.mShortcuts[ToolIdx].Button1 == Button && mOptions->MouseShortcuts.mShortcuts[ToolIdx].Modifiers1 == Modifiers)
+			{
+				if (QMessageBox::question(this, tr("Override Shortcut"), tr("This shortcut is already assigned to '%1', do you want to replace it?").arg(tr(gToolNames[ToolIdx])), QMessageBox::Yes | QMessageBox::No) == QMessageBox::No)
+					return;
+
+				mOptions->MouseShortcuts.mShortcuts[ToolIdx].Button1 = mOptions->MouseShortcuts.mShortcuts[ToolIdx].Button2;
+				mOptions->MouseShortcuts.mShortcuts[ToolIdx].Modifiers1 = mOptions->MouseShortcuts.mShortcuts[ToolIdx].Modifiers2;
+				mOptions->MouseShortcuts.mShortcuts[ToolIdx].Button2 = Qt::NoButton;
+				mOptions->MouseShortcuts.mShortcuts[ToolIdx].Modifiers2 = Qt::NoModifier;
+
+				UpdateMouseTreeItem(ToolIdx);
+			}
+		}
+	}
+
+	int ItemIndex = ui->mouseTree->indexOfTopLevelItem(Current);
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button2 = mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button1;
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers2 = mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers1;
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button1 = Button;
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers1 = Modifiers;
+
+	mOptions->MouseShortcutsModified = true;
+	mOptions->MouseShortcutsDefault = false;
+
+	UpdateMouseTreeItem(ItemIndex);
+}
+
+void lcPreferencesDialog::MouseRemoveClicked()
+{
+	QTreeWidgetItem* Current = ui->mouseTree->currentItem();
+
+	if (!Current)
+		return;
+
+	int ItemIndex = ui->mouseTree->indexOfTopLevelItem(Current);
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button1 = mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button2;
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers1 = mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers2;
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Button2 = Qt::NoButton;
+	mOptions->MouseShortcuts.mShortcuts[ItemIndex].Modifiers2 = Qt::NoModifier;
+
+	mOptions->MouseShortcutsModified = true;
+	mOptions->MouseShortcutsDefault = false;
+
+	UpdateMouseTreeItem(ItemIndex);
+	MouseTreeItemChanged(Current);
+}
+
+void lcPreferencesDialog::MouseImportButtonClicked()
+{
+	QString FileName = QFileDialog::getOpenFileName(this, tr("Import Shortcuts"), "", tr("Text Files (*.txt);;All Files (*.*)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	lcMouseShortcuts Shortcuts;
+	if (!Shortcuts.Load(FileName))
+	{
+		QMessageBox::warning(this, "LeoCAD", tr("Error loading mouse shortcuts file."));
+		return;
+	}
+
+	mOptions->MouseShortcuts = Shortcuts;
+	UpdateMouseTree();
+
+	mOptions->MouseShortcutsModified = true;
+	mOptions->MouseShortcutsDefault = false;
+}
+
+void lcPreferencesDialog::MouseExportButtonClicked()
+{
+	QString FileName = QFileDialog::getSaveFileName(this, tr("Export Shortcuts"), "", tr("Text Files (*.txt);;All Files (*.*)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	if (!mOptions->MouseShortcuts.Save(FileName))
+		QMessageBox::warning(this, "LeoCAD", tr("Error saving mouse shortcuts file."));
+}
+
+void lcPreferencesDialog::MouseResetClicked()
+{
+	if (QMessageBox::question(this, "LeoCAD", tr("Are you sure you want to load the default mouse shortcuts?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+		return;
+
+	mOptions->MouseShortcuts.Reset();
+	UpdateMouseTree();
+
+	mOptions->MouseShortcutsModified = true;
+	mOptions->MouseShortcutsDefault = true;
+}
+
+void lcPreferencesDialog::MouseTreeItemChanged(QTreeWidgetItem* Current)
+{
+	if (!Current)
+	{
+		ui->MouseShortcutGroup->setEnabled(false);
+		return;
+	}
+
+	ui->MouseShortcutGroup->setEnabled(true);
+
+	int ToolIndex = ui->mouseTree->indexOfTopLevelItem(Current);
+
+	Qt::MouseButton Button = mOptions->MouseShortcuts.mShortcuts[ToolIndex].Button1;
+
+	switch (Button)
+	{
+	case Qt::LeftButton:
+		ui->mouseButton->setCurrentIndex(1);
+		break;
+
+	case Qt::MiddleButton:
+		ui->mouseButton->setCurrentIndex(2);
+		break;
+
+	case Qt::RightButton:
+		ui->mouseButton->setCurrentIndex(3);
+		break;
+
+	default:
+		ui->mouseButton->setCurrentIndex(0);
+		break;
+	}
+
+	Qt::KeyboardModifiers Modifiers = mOptions->MouseShortcuts.mShortcuts[ToolIndex].Modifiers1;
+	ui->mouseControl->setChecked((Modifiers & Qt::ControlModifier) != 0);
+	ui->mouseShift->setChecked((Modifiers & Qt::ShiftModifier) != 0);
+	ui->mouseAlt->setChecked((Modifiers & Qt::AltModifier) != 0);
+}
